@@ -1,0 +1,804 @@
+<!DOCTYPE html>
+<html lang="mr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>चित्रकार – AI Image Generator</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@300;400;600;700&family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg-deep:    #0E0A20;
+    --bg-card:    #1A1438;
+    --bg-input:   #231C4A;
+    --saffron:    #FF9933;
+    --lotus:      #E8607A;
+    --gold:       #F5C842;
+    --cream:      #F5F0E8;
+    --muted:      #9B92B8;
+    --border:     rgba(255,153,51,0.2);
+    --glow:       rgba(255,153,51,0.15);
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'Inter', 'Noto Sans Devanagari', sans-serif;
+    background: var(--bg-deep);
+    color: var(--cream);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Ambient background art */
+  body::before {
+    content: '';
+    position: fixed; inset: 0;
+    background:
+      radial-gradient(ellipse 60% 50% at 20% 10%, rgba(232,96,122,0.12) 0%, transparent 60%),
+      radial-gradient(ellipse 50% 40% at 80% 80%, rgba(255,153,51,0.1) 0%, transparent 60%),
+      radial-gradient(ellipse 40% 60% at 50% 50%, rgba(26,16,53,0.8) 0%, transparent 100%);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .devanagari-bg {
+    position: fixed;
+    top: 50%; left: 50%;
+    transform: translate(-50%, -50%);
+    font-family: 'Noto Sans Devanagari', sans-serif;
+    font-size: clamp(120px, 20vw, 280px);
+    font-weight: 700;
+    color: rgba(255,153,51,0.04);
+    pointer-events: none;
+    z-index: 0;
+    white-space: nowrap;
+    user-select: none;
+    letter-spacing: -0.02em;
+  }
+
+  .container {
+    position: relative;
+    z-index: 1;
+    max-width: 780px;
+    margin: 0 auto;
+    padding: 0 20px 80px;
+  }
+
+  /* ── Header ── */
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 28px 0 0;
+  }
+
+  .logo {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+  }
+
+  .logo-devanagari {
+    font-family: 'Noto Sans Devanagari', sans-serif;
+    font-size: 28px;
+    font-weight: 700;
+    background: linear-gradient(135deg, var(--saffron), var(--lotus));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    line-height: 1;
+  }
+
+  .logo-sub {
+    font-size: 11px;
+    font-weight: 500;
+    color: var(--muted);
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+  }
+
+  .lang-toggle {
+    display: flex;
+    background: var(--bg-input);
+    border: 1px solid var(--border);
+    border-radius: 100px;
+    padding: 4px;
+    gap: 4px;
+  }
+
+  .lang-btn {
+    padding: 6px 16px;
+    border-radius: 100px;
+    border: none;
+    cursor: pointer;
+    font-size: 13px;
+    font-weight: 500;
+    font-family: inherit;
+    transition: all 0.2s;
+    background: transparent;
+    color: var(--muted);
+  }
+
+  .lang-btn.active {
+    background: linear-gradient(135deg, var(--saffron), var(--lotus));
+    color: #fff;
+    box-shadow: 0 2px 12px rgba(255,153,51,0.4);
+  }
+
+  /* ── Hero ── */
+  .hero {
+    text-align: center;
+    padding: 52px 0 44px;
+  }
+
+  .hero-eyebrow {
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--saffron);
+    margin-bottom: 18px;
+  }
+
+  .hero-title {
+    font-family: 'Noto Sans Devanagari', 'Inter', sans-serif;
+    font-size: clamp(32px, 6vw, 52px);
+    font-weight: 700;
+    line-height: 1.15;
+    letter-spacing: -0.02em;
+    margin-bottom: 16px;
+    color: var(--cream);
+  }
+
+  .hero-title span {
+    background: linear-gradient(135deg, var(--saffron), var(--lotus));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+
+  .hero-desc {
+    font-size: 16px;
+    color: var(--muted);
+    max-width: 480px;
+    margin: 0 auto;
+    line-height: 1.7;
+  }
+
+  /* ── Prompt Box ── */
+  .prompt-section {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 28px;
+    box-shadow: 0 0 60px var(--glow), 0 8px 32px rgba(0,0,0,0.4);
+    margin-bottom: 28px;
+    transition: box-shadow 0.3s;
+  }
+
+  .prompt-section:focus-within {
+    box-shadow: 0 0 80px rgba(255,153,51,0.25), 0 8px 32px rgba(0,0,0,0.4);
+    border-color: rgba(255,153,51,0.4);
+  }
+
+  .prompt-label {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--saffron);
+    margin-bottom: 14px;
+  }
+
+  .prompt-label svg {
+    width: 14px; height: 14px;
+    fill: var(--saffron);
+    flex-shrink: 0;
+  }
+
+  textarea {
+    width: 100%;
+    background: var(--bg-input);
+    border: 1px solid rgba(255,153,51,0.15);
+    border-radius: 12px;
+    color: var(--cream);
+    font-family: 'Noto Sans Devanagari', 'Inter', sans-serif;
+    font-size: 15px;
+    line-height: 1.7;
+    padding: 16px 18px;
+    resize: none;
+    min-height: 110px;
+    outline: none;
+    transition: border-color 0.2s;
+    margin-bottom: 18px;
+  }
+
+  textarea::placeholder { color: var(--muted); }
+  textarea:focus { border-color: rgba(255,153,51,0.45); }
+
+  .prompt-meta {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+  }
+
+  .style-chips {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  .chip {
+    padding: 5px 13px;
+    border-radius: 100px;
+    border: 1px solid var(--border);
+    background: transparent;
+    color: var(--muted);
+    font-size: 12px;
+    font-family: inherit;
+    cursor: pointer;
+    transition: all 0.18s;
+  }
+
+  .chip:hover, .chip.active {
+    border-color: var(--saffron);
+    color: var(--saffron);
+    background: rgba(255,153,51,0.08);
+  }
+
+  .generate-btn {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    padding: 12px 28px;
+    border-radius: 100px;
+    border: none;
+    background: linear-gradient(135deg, var(--saffron) 0%, var(--lotus) 100%);
+    color: #fff;
+    font-size: 14px;
+    font-weight: 600;
+    font-family: inherit;
+    cursor: pointer;
+    transition: all 0.22s;
+    box-shadow: 0 4px 20px rgba(255,153,51,0.35);
+    white-space: nowrap;
+  }
+
+  .generate-btn:hover:not(:disabled) {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 28px rgba(255,153,51,0.5);
+  }
+
+  .generate-btn:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+    transform: none;
+  }
+
+  .generate-btn svg { width: 16px; height: 16px; }
+
+  /* ── Output ── */
+  .output-area {
+    min-height: 420px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .empty-state {
+    text-align: center;
+    padding: 60px 20px;
+  }
+
+  .empty-icon {
+    width: 72px; height: 72px;
+    margin: 0 auto 20px;
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 30px;
+  }
+
+  .empty-state h3 {
+    font-family: 'Noto Sans Devanagari', sans-serif;
+    font-size: 18px;
+    font-weight: 600;
+    color: var(--cream);
+    margin-bottom: 8px;
+  }
+
+  .empty-state p {
+    font-size: 14px;
+    color: var(--muted);
+    line-height: 1.6;
+  }
+
+  /* Suggestions */
+  .suggestions {
+    margin-top: 28px;
+    text-align: left;
+  }
+
+  .suggestions-label {
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 12px;
+  }
+
+  .suggestion-pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .suggestion-pill {
+    padding: 7px 14px;
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 100px;
+    font-size: 13px;
+    font-family: 'Noto Sans Devanagari', 'Inter', sans-serif;
+    color: var(--cream);
+    cursor: pointer;
+    transition: all 0.18s;
+    line-height: 1.5;
+  }
+
+  .suggestion-pill:hover {
+    border-color: var(--saffron);
+    background: rgba(255,153,51,0.08);
+    color: var(--saffron);
+  }
+
+  /* Loading spinner */
+  .loading-wrap {
+    text-align: center;
+    padding: 60px 20px;
+    width: 100%;
+  }
+
+  .spinner-ring {
+    width: 56px; height: 56px;
+    border-radius: 50%;
+    border: 3px solid rgba(255,153,51,0.15);
+    border-top-color: var(--saffron);
+    animation: spin 0.9s linear infinite;
+    margin: 0 auto 20px;
+  }
+
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .loading-text {
+    font-family: 'Noto Sans Devanagari', sans-serif;
+    font-size: 15px;
+    color: var(--muted);
+  }
+
+  .loading-dots span {
+    animation: blink 1.2s infinite;
+    opacity: 0;
+  }
+  .loading-dots span:nth-child(2) { animation-delay: 0.3s; }
+  .loading-dots span:nth-child(3) { animation-delay: 0.6s; }
+  @keyframes blink { 0%,80%,100%{opacity:0} 40%{opacity:1} }
+
+  /* Result */
+  .result-wrap {
+    width: 100%;
+  }
+
+  .result-image-container {
+    position: relative;
+    border-radius: 16px;
+    overflow: hidden;
+    border: 1px solid var(--border);
+    background: var(--bg-card);
+    box-shadow: 0 8px 48px rgba(0,0,0,0.5);
+  }
+
+  .result-image-container img {
+    width: 100%;
+    display: block;
+    animation: fadeIn 0.6s ease;
+  }
+
+  @keyframes fadeIn { from { opacity:0; transform:scale(0.98) } to { opacity:1; transform:scale(1) } }
+
+  .result-actions {
+    display: flex;
+    gap: 10px;
+    margin-top: 16px;
+    flex-wrap: wrap;
+  }
+
+  .action-btn {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    padding: 9px 18px;
+    border-radius: 100px;
+    border: 1px solid var(--border);
+    background: var(--bg-card);
+    color: var(--cream);
+    font-size: 13px;
+    font-family: inherit;
+    cursor: pointer;
+    transition: all 0.18s;
+  }
+
+  .action-btn:hover {
+    border-color: var(--saffron);
+    color: var(--saffron);
+  }
+
+  .action-btn svg { width: 14px; height: 14px; }
+
+  .result-prompt-used {
+    margin-top: 14px;
+    padding: 12px 16px;
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    font-size: 13px;
+    color: var(--muted);
+    line-height: 1.6;
+    font-family: 'Noto Sans Devanagari', 'Inter', sans-serif;
+  }
+
+  .result-prompt-used strong {
+    color: var(--saffron);
+    font-weight: 600;
+    display: block;
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    margin-bottom: 4px;
+  }
+
+  /* Error */
+  .error-box {
+    background: rgba(232,96,122,0.1);
+    border: 1px solid rgba(232,96,122,0.3);
+    border-radius: 12px;
+    padding: 18px 20px;
+    text-align: center;
+  }
+
+  .error-box p { font-size: 14px; color: #F5A0B0; line-height: 1.6; }
+
+  /* Footer */
+  footer {
+    position: relative; z-index: 1;
+    text-align: center;
+    padding: 32px 20px;
+    font-size: 12px;
+    color: rgba(155,146,184,0.5);
+    border-top: 1px solid rgba(255,153,51,0.07);
+  }
+
+  @media (max-width: 520px) {
+    .prompt-meta { flex-direction: column; align-items: stretch; }
+    .generate-btn { width: 100%; justify-content: center; }
+    .style-chips { justify-content: flex-start; }
+  }
+</style>
+</head>
+<body>
+
+<div class="devanagari-bg">चित्र</div>
+
+<div class="container">
+  <header>
+    <div class="logo">
+      <div class="logo-devanagari">चित्रकार</div>
+      <div class="logo-sub">AI · Image Generator</div>
+    </div>
+    <div class="lang-toggle">
+      <button class="lang-btn active" onclick="setLang('mr')" id="btn-mr">मराठी</button>
+      <button class="lang-btn" onclick="setLang('en')" id="btn-en">English</button>
+    </div>
+  </header>
+
+  <div class="hero">
+    <div class="hero-eyebrow" id="eyebrow">कल्पना करा · निर्माण करा</div>
+    <h1 class="hero-title" id="hero-title">तुमची कल्पना <span id="hero-span">चित्रात</span> आणा</h1>
+    <p class="hero-desc" id="hero-desc">मराठी किंवा इंग्रजीत वर्णन लिहा — AI तुमच्यासाठी चित्र तयार करेल</p>
+  </div>
+
+  <div class="prompt-section">
+    <div class="prompt-label">
+      <svg viewBox="0 0 24 24"><path d="M12 2a10 10 0 110 20A10 10 0 0112 2zm0 4a1 1 0 00-1 1v5.586l-2.707 2.707a1 1 0 001.414 1.414L12 13.414l2.293 2.293a1 1 0 001.414-1.414L13 11.586V7a1 1 0 00-1-1z"/></svg>
+      <span id="label-prompt">चित्राचे वर्णन लिहा</span>
+    </div>
+
+    <textarea id="promptInput" rows="4"
+      placeholder="उदा. सूर्यास्त वेळी महाराष्ट्रातील एक सुंदर किल्ला, रंगीबेरंगी ढग..."></textarea>
+
+    <div class="prompt-meta">
+      <div class="style-chips" id="styleChips">
+        <button class="chip active" data-style="realistic" onclick="selectStyle(this)">Realistic</button>
+        <button class="chip" data-style="watercolor" onclick="selectStyle(this)">Watercolor</button>
+        <button class="chip" data-style="oil painting" onclick="selectStyle(this)">Oil Painting</button>
+        <button class="chip" data-style="digital art" onclick="selectStyle(this)">Digital Art</button>
+        <button class="chip" data-style="sketch" onclick="selectStyle(this)">Sketch</button>
+      </div>
+      <button class="generate-btn" id="generateBtn" onclick="generateImage()">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <polygon points="5 3 19 12 5 21 5 3"/>
+        </svg>
+        <span id="btn-generate">निर्माण करा</span>
+      </button>
+    </div>
+  </div>
+
+  <div class="output-area" id="outputArea">
+    <div class="empty-state">
+      <div class="empty-icon">🎨</div>
+      <h3 id="empty-title">तुमचे चित्र येथे दिसेल</h3>
+      <p id="empty-desc">वरील बॉक्समध्ये वर्णन लिहा आणि निर्माण करा बटण दाबा</p>
+
+      <div class="suggestions">
+        <div class="suggestions-label" id="sugg-label">उदाहरणे वापरा</div>
+        <div class="suggestion-pills" id="suggestionPills">
+          <span class="suggestion-pill" onclick="useSuggestion(this)">सह्याद्रीतील धबधबा, सूर्यास्त</span>
+          <span class="suggestion-pill" onclick="useSuggestion(this)">मुंबईची रात्रीची दिव्यांची रोषणाई</span>
+          <span class="suggestion-pill" onclick="useSuggestion(this)">शेतात काम करणारी शेतकरी बाई</span>
+          <span class="suggestion-pill" onclick="useSuggestion(this)">Colorful Ganesh festival, Mumbai street</span>
+          <span class="suggestion-pill" onclick="useSuggestion(this)">Ancient Maratha fort at dawn</span>
+          <span class="suggestion-pill" onclick="useSuggestion(this)">Lavender fields near Pune</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<footer>
+  चित्रकार &nbsp;·&nbsp; AI-Powered &nbsp;·&nbsp; मराठी & English supported
+</footer>
+
+<script>
+  const POLLINATIONS_URL = 'https://image.pollinations.ai/prompt/';
+
+  let currentLang = 'mr';
+  let selectedStyle = 'realistic';
+
+  const strings = {
+    mr: {
+      eyebrow: 'कल्पना करा · निर्माण करा',
+      heroTitle: 'तुमची कल्पना ',
+      heroSpan: 'चित्रात',
+      heroTitleSuffix: ' आणा',
+      heroDesc: 'मराठी किंवा इंग्रजीत वर्णन लिहा — AI तुमच्यासाठी चित्र तयार करेल',
+      labelPrompt: 'चित्राचे वर्णन लिहा',
+      placeholder: 'उदा. सूर्यास्त वेळी महाराष्ट्रातील एक सुंदर किल्ला, रंगीबेरंगी ढग...',
+      btnGenerate: 'निर्माण करा',
+      emptyTitle: 'तुमचे चित्र येथे दिसेल',
+      emptyDesc: 'वरील बॉक्समध्ये वर्णन लिहा आणि निर्माण करा बटण दाबा',
+      suggLabel: 'उदाहरणे वापरा',
+      suggestions: [
+        'सह्याद्रीतील धबधबा, सूर्यास्त',
+        'मुंबईची रात्रीची दिव्यांची रोषणाई',
+        'शेतात काम करणारी शेतकरी बाई',
+        'Colorful Ganesh festival, Mumbai street',
+        'Ancient Maratha fort at dawn',
+        'Lavender fields near Pune'
+      ],
+      loadingText: 'चित्र तयार होत आहे',
+      promptUsedLabel: 'वापरलेले वर्णन',
+      downloadBtn: 'डाउनलोड करा',
+      copyBtn: 'कॉपी करा',
+      newBtn: 'नवीन करा',
+      errorMsg: 'चित्र तयार करताना त्रुटी आली. कृपया पुन्हा प्रयत्न करा.',
+      noPrompt: 'कृपया आधी वर्णन लिहा!'
+    },
+    en: {
+      eyebrow: 'Imagine · Create',
+      heroTitle: 'Bring Your Imagination to ',
+      heroSpan: 'Life',
+      heroTitleSuffix: '',
+      heroDesc: 'Write a description in Marathi or English — AI will create your image',
+      labelPrompt: 'Describe your image',
+      placeholder: 'E.g. A beautiful Maharashtrian fort at sunset, colorful clouds...',
+      btnGenerate: 'Generate',
+      emptyTitle: 'Your image will appear here',
+      emptyDesc: 'Write a description above and press the Generate button',
+      suggLabel: 'Try an example',
+      suggestions: [
+        'Waterfall in Sahyadri mountains at sunset',
+        'Mumbai city lights at night, aerial view',
+        'Farmer woman working in green fields',
+        'Colorful Ganesh festival, Mumbai street',
+        'Ancient Maratha fort at dawn',
+        'Lavender fields near Pune'
+      ],
+      loadingText: 'Generating your image',
+      promptUsedLabel: 'Prompt used',
+      downloadBtn: 'Download',
+      copyBtn: 'Copy prompt',
+      newBtn: 'New image',
+      errorMsg: 'Something went wrong generating the image. Please try again.',
+      noPrompt: 'Please enter a description first!'
+    }
+  };
+
+  function setLang(lang) {
+    currentLang = lang;
+    const s = strings[lang];
+    document.getElementById('btn-mr').classList.toggle('active', lang === 'mr');
+    document.getElementById('btn-en').classList.toggle('active', lang === 'en');
+    document.getElementById('eyebrow').textContent = s.eyebrow;
+    document.getElementById('hero-title').childNodes[0].textContent = s.heroTitle;
+    document.getElementById('hero-span').textContent = s.heroSpan;
+    // suffix handling
+    const titleEl = document.getElementById('hero-title');
+    let nodes = [...titleEl.childNodes];
+    let textNodes = nodes.filter(n => n.nodeType === 3);
+    if (textNodes.length >= 2) textNodes[1].textContent = s.heroTitleSuffix;
+    else if (s.heroTitleSuffix) {
+      titleEl.appendChild(document.createTextNode(s.heroTitleSuffix));
+    }
+    document.getElementById('hero-desc').textContent = s.heroDesc;
+    document.getElementById('label-prompt').textContent = s.labelPrompt;
+    document.getElementById('promptInput').placeholder = s.placeholder;
+    document.getElementById('btn-generate').textContent = s.btnGenerate;
+
+    // Update suggestions if empty state visible
+    const pills = document.getElementById('suggestionPills');
+    if (pills) {
+      pills.innerHTML = s.suggestions.map(t =>
+        `<span class="suggestion-pill" onclick="useSuggestion(this)">${t}</span>`
+      ).join('');
+    }
+    const emptyTitle = document.getElementById('empty-title');
+    if (emptyTitle) emptyTitle.textContent = s.emptyDesc;
+    const emptyDesc = document.getElementById('empty-desc');
+    if (emptyDesc) emptyDesc.textContent = s.emptyDesc;
+    const suggLabel = document.getElementById('sugg-label');
+    if (suggLabel) suggLabel.textContent = s.suggLabel;
+  }
+
+  function selectStyle(el) {
+    document.querySelectorAll('.chip').forEach(c => c.classList.remove('active'));
+    el.classList.add('active');
+    selectedStyle = el.dataset.style;
+  }
+
+  function useSuggestion(el) {
+    document.getElementById('promptInput').value = el.textContent;
+    document.getElementById('promptInput').focus();
+  }
+
+  async function generateImage() {
+    const prompt = document.getElementById('promptInput').value.trim();
+    const s = strings[currentLang];
+
+    if (!prompt) {
+      alert(s.noPrompt);
+      return;
+    }
+
+    const btn = document.getElementById('generateBtn');
+    btn.disabled = true;
+
+    showLoading(s.loadingText);
+
+    // Build enhanced prompt: translate/enrich with style
+    const fullPrompt = `${prompt}, ${selectedStyle} style, high quality, detailed, 4k`;
+    const encodedPrompt = encodeURIComponent(fullPrompt);
+    const imageUrl = `${POLLINATIONS_URL}${encodedPrompt}?width=1024&height=1024&seed=${Math.floor(Math.random()*99999)}&nologo=true`;
+
+    try {
+      const img = new Image();
+      img.onload = () => {
+        showResult(imageUrl, prompt, s);
+        btn.disabled = false;
+      };
+      img.onerror = () => {
+        showError(s.errorMsg);
+        btn.disabled = false;
+      };
+      img.src = imageUrl;
+    } catch (e) {
+      showError(s.errorMsg);
+      btn.disabled = false;
+    }
+  }
+
+  function showLoading(text) {
+    document.getElementById('outputArea').innerHTML = `
+      <div class="loading-wrap">
+        <div class="spinner-ring"></div>
+        <div class="loading-text">${text}<span class="loading-dots"><span>.</span><span>.</span><span>.</span></span></div>
+      </div>
+    `;
+  }
+
+  function showResult(imageUrl, prompt, s) {
+    document.getElementById('outputArea').innerHTML = `
+      <div class="result-wrap">
+        <div class="result-image-container">
+          <img src="${imageUrl}" alt="${prompt}" loading="lazy" />
+        </div>
+        <div class="result-actions">
+          <button class="action-btn" onclick="downloadImage('${imageUrl}')">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>
+            ${s.downloadBtn}
+          </button>
+          <button class="action-btn" onclick="copyPrompt('${prompt.replace(/'/g,"\\'")}')">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/></svg>
+            ${s.copyBtn}
+          </button>
+          <button class="action-btn" onclick="resetOutput()">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 11-2.12-9.36L23 10"/></svg>
+            ${s.newBtn}
+          </button>
+        </div>
+        <div class="result-prompt-used">
+          <strong>${s.promptUsedLabel}</strong>${prompt}
+        </div>
+      </div>
+    `;
+  }
+
+  function showError(msg) {
+    document.getElementById('outputArea').innerHTML = `
+      <div class="error-box"><p>⚠️ ${msg}</p></div>
+    `;
+  }
+
+  function resetOutput() {
+    const s = strings[currentLang];
+    document.getElementById('outputArea').innerHTML = `
+      <div class="empty-state">
+        <div class="empty-icon">🎨</div>
+        <h3 id="empty-title">${s.emptyTitle}</h3>
+        <p id="empty-desc">${s.emptyDesc}</p>
+        <div class="suggestions">
+          <div class="suggestions-label" id="sugg-label">${s.suggLabel}</div>
+          <div class="suggestion-pills" id="suggestionPills">
+            ${s.suggestions.map(t => `<span class="suggestion-pill" onclick="useSuggestion(this)">${t}</span>`).join('')}
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  async function downloadImage(url) {
+    try {
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'chitrakaar-image.jpg';
+      a.target = '_blank';
+      a.click();
+    } catch(e) {
+      window.open(url, '_blank');
+    }
+  }
+
+  function copyPrompt(text) {
+    navigator.clipboard.writeText(text).then(() => {
+      const btn = event.target.closest('.action-btn');
+      const orig = btn.innerHTML;
+      btn.innerHTML = btn.innerHTML.replace(/(Download|Copy prompt|डाउनलोड करा|कॉपी करा)/, '✓ Copied!');
+      setTimeout(() => { btn.innerHTML = orig; }, 1800);
+    });
+  }
+
+  // Enter key to generate
+  document.getElementById('promptInput').addEventListener('keydown', e => {
+    if (e.key === 'Enter' && e.ctrlKey) generateImage();
+  });
+</script>
+</body>
+</html>
